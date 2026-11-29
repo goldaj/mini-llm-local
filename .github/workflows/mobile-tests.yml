@@ -2,7 +2,7 @@ name: Mobile client offline tests
 on:
   pull_request:
   push:
-    branches: [chatgpt/review-20261024, "feat/**"]
+    branches: [main, develop, chatgpt/review-20261024, "feat/**", "fix/**"]
 jobs:
   test:
     runs-on: ubuntu-latest

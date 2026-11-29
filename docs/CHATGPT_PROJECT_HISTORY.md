@@ -34,3 +34,8 @@
 - Tests JavaScript sous Node et contrôles de structure/syntaxe du frontend embarqué ajoutés au workflow `mobile-tests.yml`. CI et test mobile réel à vérifier avant de déclarer fonctionnel sur téléphone.
 - Confidentialité : le fichier exporté contient le texte en clair ; ne pas le publier ni le mettre en Git. Aucun appareil ni VPS n'a été contacté, pas de nouvelle ouverture réseau.
 - Détail et passation : `docs/MOBILE_HISTORY_BACKUP.md`. Faire une revue de la PR parent avant fusion, tester sous Tailscale avec un historique factice.
+
+## Intervention 2026-11-29 — correction mobile (résumé non verbatim)
+
+- Utilisateur : corriger les quatre anomalies identifiées sur mini-llm-local : streaming corrompu (Bonjour), statut par simple port TCP, configuration codée en dur et CI absente sur main.
+- Assistant : filtre incrémental des balises de réflexion, contrôles de disponibilité sans génération, paramètres d'exécution et installation configurables, tests hors ligne et déclenchement CI sur main/develop et branches de correction. Préservation de Windows, legacy et des sauvegardes PWA. Aucun VPS contacté ou déployé.

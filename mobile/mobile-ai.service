@@ -1,14 +1,14 @@
 [Unit]
 Description=Mobile AI Web Client
 After=network.target local-ai.service
-Requires=local-ai.service
+Wants=local-ai.service
 
 [Service]
 Type=simple
-User=ubuntu
-Group=ubuntu
-WorkingDirectory=/home/ubuntu/mobile-ai
-ExecStart=/home/ubuntu/mobile-ai/.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8090
+EnvironmentFile=-/etc/default/mobile-ai
+User=@APP_USER@
+WorkingDirectory=@APP_DIR@
+ExecStart=@APP_DIR@/.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8090
 Restart=on-failure
 RestartSec=5
 Nice=5
