@@ -15,17 +15,19 @@ from pydantic import BaseModel, Field
 if __package__:
     from .agent_process import (AgentDisconnected, AgentOutputLimit,
                                 AgentTimeout, run_agent_process)
+    from .runtime import load_settings, llama_ready, openclaw_ready
+    from .streaming import visible_sse
 else:
     from agent_process import (AgentDisconnected, AgentOutputLimit,
                                AgentTimeout, run_agent_process)
+    from runtime import load_settings, llama_ready, openclaw_ready
+    from streaming import visible_sse
 
 LOG = logging.getLogger(__name__)
 AGENT_SLOTS = asyncio.Semaphore(2)
 
-LLAMA_URL = "http://127.0.0.1:8080/v1/chat/completions"
-MODEL = "lfm-thinking"
-OPENCLAW = "/home/ubuntu/.npm-global/bin/openclaw"
-OPENCLAW_AGENT = "main"
+LLAMA_BASE_URL, MODEL, OPENCLAW, OPENCLAW_AGENT = load_settings()
+LLAMA_URL = LLAMA_BASE_URL + "/v1/chat/completions"
 
 app = FastAPI(title="Mon IA", docs_url=None, redoc_url=None)
 
@@ -47,39 +49,17 @@ class AgentRequest(BaseModel):
     )
 
 
-def visible_text(raw: str) -> str:
-    out = raw
-    while True:
-        start = out.find("<think>")
-        if start == -1:
-            break
-        end = out.find("</think>", start + 7)
-        if end == -1:
-            return out[:start]
-        out = out[:start] + out[end + 8 :]
-    return out.strip()
-
-
-async def tcp_ok(port: int) -> bool:
-    try:
-        _reader, writer = await asyncio.wait_for(
-            asyncio.open_connection("127.0.0.1", port), timeout=0.5
-        )
-        writer.close()
-        await writer.wait_closed()
-        return True
-    except Exception:
-        return False
-
-
 @app.get("/api/status")
 async def status():
     vm = psutil.virtual_memory()
     sw = psutil.swap_memory()
+    llama, openclaw = await asyncio.gather(
+        llama_ready(LLAMA_BASE_URL, MODEL), openclaw_ready(OPENCLAW)
+    )
     return {
         "ok": True,
-        "llama": await tcp_ok(8080),
-        "openclaw": await tcp_ok(18789),
+        "llama": llama,
+        "openclaw": openclaw,
         "mobile": True,
         "cpu": psutil.cpu_percent(interval=0.05),
         "ram_used": vm.used,
@@ -100,8 +80,6 @@ async def chat_fast(req: FastRequest):
     ] + [m.model_dump() for m in req.messages]
 
     async def generate():
-        accumulated = ""
-        shown_len = 0
         body = {
             "model": MODEL,
             "messages": messages,
@@ -111,34 +89,12 @@ async def chat_fast(req: FastRequest):
         }
         try:
             async with httpx.AsyncClient(
-                timeout=httpx.Timeout(600, connect=5)
+                timeout=httpx.Timeout(600, connect=5), trust_env=False
             ) as client:
                 async with client.stream("POST", LLAMA_URL, json=body) as resp:
                     resp.raise_for_status()
-                    async for line in resp.aiter_lines():
-                        if not line or not line.startswith("data:"):
-                            continue
-                        payload = line[5:].strip()
-                        if payload == "[DONE]":
-                            break
-                        try:
-                            data = json.loads(payload)
-                        except json.JSONDecodeError:
-                            continue
-                        choices = data.get("choices") or []
-                        if not choices:
-                            continue
-                        piece = (
-                            (choices[0].get("delta") or {}).get("content") or ""
-                        )
-                        if not piece:
-                            continue
-                        accumulated += piece
-                        visible = visible_text(accumulated)
-                        if len(visible) > shown_len:
-                            chunk = visible[shown_len:]
-                            shown_len = len(visible)
-                            yield chunk
+                    async for chunk in visible_sse(resp.aiter_lines()):
+                        yield chunk
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -290,7 +246,7 @@ button.stop{background:#322128}.hidden{display:none!important}.drawer{position:f
 <script>
 const $=id=>document.getElementById(id);
 const chat=$("chat"),input=$("input"),send=$("sendBtn"),stopBtn=$("stopBtn"),statusEl=$("status"),fastBtn=$("fastBtn"),agentBtn=$("agentBtn"),drawer=$("drawer"),convs=$("convs"),serverBox=$("serverBox");
-let mode="fast",controller=null,started=0,tick=null;
+let mode="fast",controller=null,started=0,tick=null,lastStatus=null;
 const backupInput=$("backupFile");
 function uid(){return crypto.randomUUID()}
 let conversations=JSON.parse(localStorage.getItem("mon-ia-conversations")||"null");
@@ -301,7 +257,7 @@ function current(){return conversations.find(c=>c.id===currentId)}
 function saveAll(){localStorage.setItem("mon-ia-conversations",JSON.stringify(conversations));localStorage.setItem("mon-ia-current",currentId||"")}
 function esc(s){return(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function md(s){s=esc(s||"");const blocks=[];s=s.replace(/```([\s\S]*?)```/g,(_,c)=>{blocks.push("<pre><code>"+c.trim()+"</code></pre>");return"@@CODE"+(blocks.length-1)+"@@"});s=s.replace(/`([^`\n]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/\n/g,"<br>");return s.replace(/@@CODE(\d+)@@/g,(_,i)=>blocks[Number(i)])}
-function setMode(m){mode=m;fastBtn.classList.toggle("active",m==="fast");agentBtn.classList.toggle("active",m==="agent");const c=current();if(c){c.mode=m;saveAll()}}
+function setMode(m){mode=m;fastBtn.classList.toggle("active",m==="fast");agentBtn.classList.toggle("active",m==="agent");const c=current();if(c){c.mode=m;saveAll()}showAvailability()}
 function render(pending=null){const c=current();chat.innerHTML="";if(c){for(const m of c.messages){const d=document.createElement("div");d.className="msg "+(m.role==="user"?"user":"assistant");d.innerHTML=md(m.content);chat.appendChild(d)}}if(pending!==null){const d=document.createElement("div");d.className="msg assistant";d.innerHTML=md(pending||"…");chat.appendChild(d)}chat.scrollTop=chat.scrollHeight;renderConvs()}
 function renderConvs(){convs.innerHTML="";for(const c of conversations){const d=document.createElement("div");d.className="conv"+(c.id===currentId?" active":"");const icon=document.createElement("b");icon.textContent=c.mode==="agent"?"🛠":"⚡";const name=document.createElement("span");name.textContent=c.title||"Conversation";name.onclick=()=>{currentId=c.id;mode=c.mode||"fast";setMode(mode);saveAll();render();drawer.classList.remove("open")};const ren=document.createElement("button");ren.className="tiny";ren.textContent="✎";ren.onclick=()=>renameConv(c.id);const del=document.createElement("button");del.className="tiny";del.textContent="×";del.onclick=()=>deleteConv(c.id);d.append(icon,name,ren,del);convs.appendChild(d)}}
 function newConv(){const c={id:uid(),title:"Nouvelle conversation",mode,session:"mobile-"+uid().replaceAll("-","").slice(0,24),messages:[]};conversations.unshift(c);currentId=c.id;saveAll();render();drawer.classList.remove("open");input.focus()}
@@ -309,10 +265,11 @@ function renameConv(id){const c=conversations.find(x=>x.id===id);if(!c)return;co
 function deleteConv(id){if(!confirm("Supprimer cette conversation ?"))return;conversations=conversations.filter(x=>x.id!==id);if(!conversations.length){newConv();return}if(currentId===id)currentId=conversations[0].id;const c=current();mode=c.mode||"fast";setMode(mode);saveAll();render()}
 function busy(v){send.disabled=v;input.disabled=v;stopBtn.classList.toggle("hidden",!v);if(!v){controller=null;if(tick)clearInterval(tick);tick=null}}
 function startClock(label){started=performance.now();tick=setInterval(()=>statusEl.textContent=label+" • "+((performance.now()-started)/1000).toFixed(1)+" s",500)}
-async function sendMessage(){const text=input.value.trim(),c=current();if(!text||!c||send.disabled)return;input.value="";c.messages.push({role:"user",content:text});if(c.title==="Nouvelle conversation")c.title=text.replace(/\s+/g," ").slice(0,42);saveAll();render("");busy(true);controller=new AbortController();try{if(mode==="fast"){startClock("Rapide");const r=await fetch("/api/chat/fast",{method:"POST",signal:controller.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:c.messages})});if(!r.ok)throw new Error(await r.text());const reader=r.body.getReader(),dec=new TextDecoder();let answer="";while(true){const{done,value}=await reader.read();if(done)break;answer+=dec.decode(value,{stream:true});render(answer)}c.messages.push({role:"assistant",content:answer.trim()});statusEl.textContent="Rapide • "+((performance.now()-started)/1000).toFixed(1)+" s"}else{startClock("Agent");const r=await fetch("/api/chat/agent",{method:"POST",signal:controller.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,session_key:c.session})});if(!r.ok)throw new Error(await r.text());const data=await r.json();c.messages.push({role:"assistant",content:data.text});statusEl.textContent="Agent • "+data.seconds+" s"}saveAll();render()}catch(e){if(e.name==="AbortError"){statusEl.textContent="Génération arrêtée";render()}else{statusEl.textContent="Erreur";render("Erreur : "+e.message)}}finally{busy(false);input.disabled=false;input.focus()}}
+async function sendMessage(){const text=input.value.trim(),c=current();if(!text||!c||send.disabled)return;input.value="";c.messages.push({role:"user",content:text});if(c.title==="Nouvelle conversation")c.title=text.replace(/\s+/g," ").slice(0,42);saveAll();render("");busy(true);controller=new AbortController();try{if(mode==="fast"){startClock("Rapide");const r=await fetch("/api/chat/fast",{method:"POST",signal:controller.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:c.messages})});if(!r.ok)throw new Error(await r.text());const reader=r.body.getReader(),dec=new TextDecoder();let answer="";while(true){const{done,value}=await reader.read();if(done)break;answer+=dec.decode(value,{stream:true});render(answer)}answer+=dec.decode();c.messages.push({role:"assistant",content:answer});statusEl.textContent="Rapide • "+((performance.now()-started)/1000).toFixed(1)+" s"}else{startClock("Agent");const r=await fetch("/api/chat/agent",{method:"POST",signal:controller.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,session_key:c.session})});if(!r.ok)throw new Error(await r.text());const data=await r.json();c.messages.push({role:"assistant",content:data.text});statusEl.textContent="Agent • "+data.seconds+" s"}saveAll();render()}catch(e){if(e.name==="AbortError"){statusEl.textContent="Génération arrêtée";render()}else{statusEl.textContent="Erreur";render("Erreur : "+e.message)}}finally{busy(false);input.disabled=false;input.focus()}}
 function fmtBytes(v){if(!v)return"0";const u=["o","Ko","Mo","Go"];let i=0;while(v>=1024&&i<u.length-1){v/=1024;i++}return v.toFixed(i>1?1:0)+" "+u[i]}
 function fmtUp(s){s=Math.floor(s||0);const d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60);return d?d+" j "+h+" h":h?h+" h "+m+" min":m+" min"}
-async function refreshStatus(){try{const s=await fetch("/api/status",{cache:"no-store"}).then(r=>r.json());serverBox.innerHTML=`IA ${s.llama?"●":"○"} &nbsp; Agent ${s.openclaw?"●":"○"}<br>RAM ${fmtBytes(s.ram_used)} / ${fmtBytes(s.ram_total)}<br>Swap ${fmtBytes(s.swap_used)} / ${fmtBytes(s.swap_total)}<br>CPU ${s.cpu.toFixed(0)} % • Uptime ${fmtUp(s.uptime)}`;if(!send.disabled)statusEl.textContent=s.llama?"Serveur prêt":"IA indisponible"}catch{serverBox.textContent="Serveur indisponible"}}
+function showAvailability(){if(send.disabled)return;if(!lastStatus){statusEl.textContent="Serveur indisponible";return}statusEl.textContent=mode==="agent"?(lastStatus.openclaw?"Agent accessible":"Agent indisponible"):(lastStatus.llama?"IA prête":"IA indisponible")}
+async function refreshStatus(){try{const r=await fetch("/api/status",{cache:"no-store"});if(!r.ok)throw new Error("Status HTTP");const s=await r.json();lastStatus=s;serverBox.innerHTML=`IA ${s.llama?"●":"○"} &nbsp; Agent ${s.openclaw?"●":"○"}<br>RAM ${fmtBytes(s.ram_used)} / ${fmtBytes(s.ram_total)}<br>Swap ${fmtBytes(s.swap_used)} / ${fmtBytes(s.swap_total)}<br>CPU ${s.cpu.toFixed(0)} % • Uptime ${fmtUp(s.uptime)}`;showAvailability()}catch{lastStatus=null;serverBox.textContent="Serveur indisponible";showAvailability()}}
 function downloadHistory(){
   if(send.disabled){alert("Terminez d'abord la génération en cours.");return}
   try{

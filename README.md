@@ -64,3 +64,7 @@ la politique Tailscale avant de fusionner.
 Dans la PWA, menu **Conversations** → **Exporter JSON** ou **Importer JSON**. L'export récupère les conversations locales sous forme de fichier JSON ; l'import valide strictement le fichier, confirme et **ajoute** les conversations sans effacer celles déjà présentes. Les clés de session OpenClaw ne sont pas transportées, les sessions Agent restaurées repartiront de zéro côté serveur. La sauvegarde contient les textes personnels **en clair** : ne pas partager le fichier.
 
 Cette tranche est empilée sur la PR #1 de fiabilisation mobile et ne change pas le client Windows. Lire [docs/MOBILE_HISTORY_BACKUP.md](docs/MOBILE_HISTORY_BACKUP.md) pour les limites, la confidentialité et les tests. Aucun serveur ou appareil n'a été déployé pendant cette intervention.
+
+## Correctifs mobile (29 novembre 2026)
+
+Filtrage incrémental du streaming, statut de disponibilité du moteur et de la passerelle, configuration d'exécution par variables d'environnement et CI automatique sur main/develop. Voir [le guide mobile](mobile/README.md) pour les paramètres et limites des contrôles. Les clients Windows et les archives ne sont pas modifiés.

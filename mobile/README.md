@@ -10,20 +10,50 @@ Nouveautés :
 - migration de l'historique v0.x ;
 - accès toujours privé via Tailscale Serve.
 
-## Mise à jour
+## Installation / mise à jour
+
+Depuis le dépôt cloné ou le dossier mobile extrait sur le serveur, avec le compte non root qui doit exécuter le service :
 
 ```bash
-cd /home/ubuntu
-rm -rf /home/ubuntu/mobile-ai
-mkdir /home/ubuntu/mobile-ai
-unzip MonIA_Mobile_v1.zip -d /home/ubuntu/mobile-ai
-cd /home/ubuntu/mobile-ai
-chmod +x install.sh
-./install.sh
+cd mobile  # si tu es à la racine du dépôt
+bash install.sh
 curl http://127.0.0.1:8090/api/status
 ```
 
-Le drop-in de limite mémoire dans `/etc/systemd/system/mobile-ai.service.d/` reste en place.
+Le script installe depuis son propre dossier, génère l'unité systemd à partir de
+`mobile-ai.service` avec le compte courant et le chemin réel, et conserve les
+drop-ins existants dans `/etc/systemd/system/mobile-ai.service.d/`. Les chemins
+doivent être absolus et ne contenir que lettres ASCII, chiffres, points,
+tirets, soulignés et barres obliques. Le service reste sur loopback, port 8090.
+
+### Configuration du moteur et de l'agent
+
+Variables d'environnement lues au démarrage (valeurs compatibles avec le
+déploiement historique) :
+
+| Variable | Défaut |
+|---|---|
+| `MINI_LLM_BASE_URL` | `http://127.0.0.1:8080` (sans suffixe /v1) |
+| `MINI_LLM_MODEL` | `lfm-thinking` (identifiant renvoyé par /v1/models) |
+| `MINI_LLM_OPENCLAW_BIN` | `openclaw` dans PATH, sinon ~/.npm-global/bin/openclaw |
+| `MINI_LLM_OPENCLAW_AGENT` | `main` |
+
+Sous systemd, définir ces variables dans le fichier local
+`/etc/default/mobile-ai` (facultatif, non versionné), puis redémarrer
+`sudo systemctl restart mobile-ai.service`. Le modèle doit correspondre à
+l'identifiant annoncé par llama.cpp (utiliser son option d'alias si nécessaire).
+Aucune adresse privée, clé ou donnée personnelle ne doit être committée.
+
+`/api/status` vérifie maintenant le JSON de `GET /health`, le modèle déclaré par
+`GET /v1/models` et la réponse RPC de `openclaw health --json` avec délais et
+sorties bornés. Un port ouvert, une page HTML ou une réponse de démarrage ne
+suffisent pas. Ce sont des contrôles de disponibilité sans génération :
+ils ne prouvent pas qu'une requête d'inférence complète réussira. Le test
+de génération et le contrôle du service réel restent à faire après installation.
+
+Le flux du mode Rapide filtre les blocs de réflexion de façon incrémentale,
+même si leurs balises traversent plusieurs fragments. Le navigateur conserve
+le texte visible et finalise son décodeur UTF-8.
 
 Android : avec Tailscale actif, ouvre :
 
