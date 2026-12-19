@@ -18,3 +18,8 @@ Branche `feat/mobile-conversation-backup-20261029`, empilée sur `chatgpt/review
 - Tests `tests/test_mobile_backup.cjs`, `tests/test_mobile_frontend.py` et `tests/check_mobile_js_syntax.py`, workflow `mobile-tests.yml` (Python + Node). Tests UI et comportement mobile encore à effectuer manuellement.
 - **Ne jamais committer un fichier exporté**, il contient des conversations privées en clair. Ne pas réutiliser silencieusement une ancienne session agent de serveur ni introduire d'upload ou synchronisation sans autorisation.
 - Avant toute évolution, vérifier les PR/branches en cours et les CI ; conserver les versions `legacy/`, les clients Windows existants et les chemins de secrets privés.
+
+
+## Socle commun des agents
+
+Lorsque le référentiel privé du propriétaire est accessible via un accès autorisé ou une installation locale, charger ses instructions et les skills pertinents à une révision approuvée. Les règles locales, autorisations, branches et validations restent prioritaires. Signaler les accès manquants et ne pas publier de contenu privé. Cette intégration ne constitue pas une autorisation de déploiement, d'opération financière ou d'expérimentation.
