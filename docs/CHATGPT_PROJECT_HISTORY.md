@@ -39,3 +39,10 @@
 
 - Utilisateur : corriger les quatre anomalies identifiées sur mini-llm-local : streaming corrompu (Bonjour), statut par simple port TCP, configuration codée en dur et CI absente sur main.
 - Assistant : filtre incrémental des balises de réflexion, contrôles de disponibilité sans génération, paramètres d'exécution et installation configurables, tests hors ligne et déclenchement CI sur main/develop et branches de correction. Préservation de Windows, legacy et des sauvegardes PWA. Aucun VPS contacté ou déployé.
+
+## 2026-12-26 — Vérifier la syntaxe du JavaScript intégré à la PWA
+
+Date de séance, heures individuelles non disponibles. Résumés limités à ce dépôt, hors échanges privés, identifiants et sorties brutes.
+
+- **Utilisateur** (résumé) — Vérifier l’existant, avancer dépôt par dépôt, tester la parité et documenter la reprise. Étendre ensuite la passe et fusionner les intégrations contrôlées.
+- **Assistant** (résumé) — Sept cas couverts, un écart intentionnel sur le HTML incomplet. Les quatre tests du balisage, la sauvegarde fictive et les contrôles de syntaxe réussissent. [Protocole, limites et retour arrière](../PROJECT_TOOLKIT.md).
