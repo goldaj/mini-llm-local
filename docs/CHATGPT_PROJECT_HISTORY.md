@@ -46,3 +46,12 @@ Date de séance, heures individuelles non disponibles. Résumés limités à ce 
 
 - **Utilisateur** (résumé) — Vérifier l’existant, avancer dépôt par dépôt, tester la parité et documenter la reprise. Étendre ensuite la passe et fusionner les intégrations contrôlées.
 - **Assistant** (résumé) — Sept cas couverts, un écart intentionnel sur le HTML incomplet. Les quatre tests du balisage, la sauvegarde fictive et les contrôles de syntaxe réussissent. [Protocole, limites et retour arrière](../PROJECT_TOOLKIT.md).
+
+## 27 décembre 2026 · Licence du projet
+
+Résumé des échanges disponibles sur la licence de ce dépôt. Heures individuelles indisponibles. Les informations privées et les échanges hors sujet sont exclus.
+
+- **Utilisateur** — Demande une licence très permissive pour partager ses créations et évoque MIT.
+- **Assistant** — Compare MIT et 0BSD et précise la différence sur la conservation des mentions.
+- **Utilisateur** — Retient MIT avec conservation du copyright et de la licence.
+- **Assistant** — Ajoute la licence et précise dans le README la portée de l’autorisation et les droits des tiers.

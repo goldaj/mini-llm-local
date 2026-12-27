@@ -68,3 +68,7 @@ Cette tranche est empilée sur la PR #1 de fiabilisation mobile et ne change pas
 ## Correctifs mobile (29 novembre 2026)
 
 Filtrage incrémental du streaming, statut de disponibilité du moteur et de la passerelle, configuration d'exécution par variables d'environnement et CI automatique sur main/develop. Voir [le guide mobile](mobile/README.md) pour les paramètres et limites des contrôles. Les clients Windows et les archives ne sont pas modifiés.
+
+## Licence
+
+Le code des clients et la documentation créés par goldaj sont sous [licence MIT](LICENSE). Les modèles, leurs poids et les services auxquels les clients se connectent restent soumis aux conditions de leurs fournisseurs.
